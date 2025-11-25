@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>单词拼写练习 - 最终版 (支持进度同步)</title>
+    <style>
+        /* 基础样式：设置全局字体、边距、背景和文本颜色 */
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 20px; background-color: #f0f2f5; color: #333; }
+        /* 容器样式：设置最大宽度、居中、白色背景、圆角和阴影 */
+        .container { max-width: 650px; margin: 20px auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 6px 15px rgba(0,0,0,0.1); }
+        /* 导入界面样式 */
+        #load-tab { margin-bottom: 20px; }
+        /* 主应用界面默认隐藏 */
+        #main-app { display: none; }
+        
+        /* --- 头部布局 --- */
+        .header-area {
+            /* 底部填充和分割线 */
+            padding-bottom: 10px;
+            border-bottom: 2px solid #ddd;
+            margin-bottom: 15px;
+        }
+
+        /* Row 1: 标题容器 */
+        .header-title-row {
+            /* Flex 布局用于居中 */
+            display: flex;
+            justify-content: center; 
+            align-items: center;
+            padding-bottom: 8px;
+        }
+        
+        /* 标题样式 */
+        .page-title { 
+            font-weight: bold; 
+            font-size: 1.1em; 
+        }
+        
+        /* Row 2: 导航和进度容器 */
+        .header-nav-status-row {
+            display: flex;
+            justify-content: space-between; 
+            align-items: center;
+            flex-wrap: wrap; 
+        }
+        /* 导航按钮和状态信息的通用样式 */
+        .header-nav-status-row button, .header-nav-status-row .status-info {
+            padding: 5px 10px;
+            margin: 3px 5px;
+            font-size: 0.9em;
+            border-radius: 4px;
+        }
+        /* 导航按钮的边框和背景 */
+        .header-nav-status-row button {
+            border: 1px solid #ccc;
+            background-color: #f1f1f1;
+            cursor: pointer;
+        }
+        /* 进度信息的文本样式 */
+        .status-info { 
+            font-weight: bold; 
+            color: #007bff; 
+            background: none; 
+            border: none;
+            margin-left: auto;
+        }
+
+        /* --- 中文显示 + 音频控件 (核心样式) --- */
+        .chinese-display-area {
+            /* 使用 text-align center 居中包裹元素 */
+            text-align: center; 
+            padding: 20px 0 10px; 
+            border-bottom: 1px solid #eee;
+        }
+
+        /* 包裹元素：确保中文和图标被一起定位，以实现中文完美居中 */
+        #chinese-display-wrapper {
+            /* 使得 wrapper 宽度收缩到内容宽度，并允许被 text-align: center 居中 */
+            display: inline-block; 
+            /* 为图标绝对定位提供基准 */
+            position: relative;   
+        }
+        
+        /* 中文显示文本样式 */
+        #chinese-display { 
+            font-size: 2.2em;
+            font-weight: bold;
+            color: #004d99;
+        }
+
+        /* 音频控件容器样式 */
+        .audio-controls {
+            /* 绝对定位到 wrapper 右侧，不影响 wrapper 自身的居中 */
+            position: absolute;
+            top: 50%;
+            left: 100%; /* 紧邻在中文文本之后 */
+            transform: translateY(-50%); /* 垂直居中对齐 */
+            display: flex;
+            gap: 5px;
+            margin-left: 10px; /* 中文和图标之间的间隙 */
+        }
+        /* 音频按钮通用样式 */
+        .audio-button {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 1.5em; 
+            padding: 5px;
+            transition: transform 0.1s;
+        }
+        /* 鼠标悬停动画 */
+        .audio-button:hover {
+            transform: scale(1.1);
+        }
+
+        /* --- 查看单词按钮 --- */
+        .action-row {
+            display: flex;
+            justify-content: center;
+            padding: 15px 0;
+            border-bottom: 1px solid #eee;
+        }
+        /* 按钮样式 */
+        #toggle-visibility-btn { 
+            padding: 12px 25px;
+            font-size: 1.1em; 
+            border-radius: 6px;
+            background-color: transparent !important; 
+            border: 1px solid #ccc; 
+            color: #ffc107; 
+        }
+
+        /* 导出按钮容器 (已移动到最底部) */
+        #export-row {
+            text-align: center;
+            /* 增加顶部间距，与上方内容分隔 */
+            padding-top: 20px; 
+        }
+        /* 导出按钮样式 */
+        #download-csv-btn {
+            background-color: #007bff; 
+            color: white; 
+            border: none; 
+            padding: 10px 20px; 
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+
+        /* 英文显示区域样式 */
+        #english-display { 
+            text-align: center;
+            color: #4CAF50; 
+            font-style: italic; 
+            min-height: 25px; 
+            padding-bottom: 15px;
+            font-size: 1.6em; 
+        }
+
+        /* 导航/标记按钮容器 */
+        .nav-controls-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 5px;
+            padding: 15px 0;
+            border-bottom: 2px solid #ddd;
+        }
+        /* 导航按钮样式 */
+        .nav-controls-row button { flex-grow: 1; padding: 10px; background-color: #f8f9fa; border: 1px solid #ccc; }
+
+        /* 输入框和提交按钮容器 */
+        .input-submit-row {
+            display: flex;
+            background-color: #f7f7f7; 
+            padding: 5px;
+            margin-top: 15px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+        }
+        /* 拼写输入框样式 */
+        #spelling-input {
+            flex-grow: 1; 
+            padding: 10px;
+            border: none;
+            background: none; 
+            font-size: 1.1em;
+            text-align: center;
+        }
+        /* 提交按钮样式 */
+        .submit-button {
+            padding: 10px 15px;
+            background-color: #28a745; 
+            color: white;
+            border: none;
+            font-weight: bold;
+            white-space: nowrap; 
+            border-radius: 6px;
+            transition: background-color 0.2s;
+        }
+        /* 提交按钮悬停效果 */
+        .submit-button:hover {
+            background-color: #1e7e34;
+        }
+        
+        /* 结果反馈区域 */
+        #study-result { margin-top: 15px; font-size: 1.1em; font-weight: bold; text-align: center; }
+        /* 正确反馈颜色 */
+        .correct { color: #28a745; }
+        /* 错误反馈颜色 */
+        .incorrect { color: #dc3545; }
+        
+        /* 回顾区样式 */
+        #review-tab { display: none; padding-top: 20px; }
+        
+        /* 返回练习按钮样式 */
+        #review-tab > button {
+            padding: 10px 20px;
+            font-size: 1.1em;
+            border-radius: 6px;
+            background-color: #007bff; 
+            color: white;
+            border: none;
+            margin-bottom: 15px;
+            cursor: pointer;
+        }
+        
+        /* 回顾列表项样式 */
+        .review-item { padding: 8px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    
+    <div id="load-tab">
+        <h2>📚 导入单词数据</h2>
+        <p>请加载您的 **.csv** 文件。文件需包含“英文”和“中文”两列。</p>
+        <p style="color: blue;">提示：若您想恢复进度，请加载上次**下载保存**的进度文件。</p>
+        <input type="file" id="data-file-input" accept=".csv, .txt" style="margin-bottom: 15px;">
+        <button onclick="loadDataFile()">加载文件</button>
+        <p id="load-status" style="margin-top: 15px;"></p>
+    </div>
+    
+    <div id="main-app">
+        
+        <div id="study-tab">
+            
+            <div class="header-area">
+                <div class="header-title-row">
+                    <div class="page-title">练习页面</div>
+                </div>
+                
+                <div class="header-nav-status-row">
+                    <div>
+                        <button onclick="showReview('incorrect')">查看错题</button>
+                        <button onclick="showReview('marked')">查看标记</button>
+                        <button onclick="showReview('mastered')">已掌握单词</button>
+                    </div>
+                    <div class="status-info">
+                        进度: <span id="word-counter-progress"></span>/<span id="word-counter-total"></span> (总数: <span id="word-counter-overall"></span>)
+                    </div>
+                </div>
+            </div>
+
+            <div class="chinese-display-area">
+                <div id="chinese-display-wrapper">
+                    <span id="chinese-display">中文</span>
+                    <div class="audio-controls">
+                        <button class="audio-button" onclick="speakWord(1.0)">🔊</button>
+                        <button class="audio-button" onclick="speakWord(0.1)">🐢</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="action-row">
+                <button id="toggle-visibility-btn" onclick="toggleVisibility()">查看单词</button>
+            </div>
+
+            <div id="english-display"></div>
+
+            <div class="nav-controls-row">
+                <button onclick="previousWord()">上一个</button>
+                <button onclick="markMastered()">已掌握</button>
+                <button onclick="toggleMark()">标记疑难</button>
+                <button onclick="nextWord()">下一个</button>
+            </div>
+
+            <div class="input-submit-row">
+                <input type="text" id="spelling-input" placeholder="输入框" onkeypress="handleKeyPress(event)">
+                <button class="submit-button" onclick="checkSpelling()">提交按钮</button>
+            </div>
+            
+            <div id="study-result"></div>
+
+            <div id="export-row">
+                <button id="download-csv-btn" onclick="exportDataFile()">
+                    💾 下载更新后的学习进度文件 (.csv)
+                </button>
+            </div>
+        </div>
+
+        <div id="review-tab">
+            <button onclick="showStudy()">返回练习</button>
+            <h3 id="review-title"></h3>
+            <div id="review-list"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+// localStorage 存储单词列表的键名（用于本地备份，但导出功能才是跨设备同步的关键）
+const WORD_STORAGE_KEY = 'spellingWordsV5'; 
+// 所有单词的数组 (包括已掌握的)
+let words = [];           
+// 当前练习的单词数组 (只包含未掌握的)
+let studyWords = [];      
+// 当前练习单词在 studyWords 中的索引
+let currentIndex = 0;     
+// 历史单词索引，用于“上一个”功能
+let wordHistory = [];     
+// 当前正在展示的单词对象
+let currentWord = null;   
+
+// --- 工具函数 ---
+
+/** 数组洗牌/随机打乱函数 (Fisher-Yates 算法) */
+function shuffleArray(array) {
+    // 从数组末尾开始向前遍历
+    for (let i = array.length - 1; i > 0; i--) {
+        // 随机选择一个未处理的元素
+        const j = Math.floor(Math.random() * (i + 1));
+        // 交换当前元素和随机选中的元素
+        [array[i], array[j]] = [array[j], array[i]];
+    }
+}
+
+/** 语音播放功能：传入播放速率 (rate) */
+function speakWord(rate) { 
+    // 检查当前是否有单词或英文内容
+    if (!currentWord || !currentWord.english) {
+        alert("没有单词。");
+        return;
+    }
+    // 检查浏览器是否支持语音合成 API
+    if ('speechSynthesis' in window) {
+        // 如果当前正在播放，则取消当前播放，避免重叠或速率干扰
+        if (speechSynthesis.speaking) {
+            speechSynthesis.cancel();
+        }
+        // 创建一个新的语音实例 (Utterance)
+        const utterance = new SpeechSynthesisUtterance(currentWord.english);
+        // 设置语音语言为美式英语
+        utterance.lang = 'en-US'; 
+        // 设置播放速率 (1.0 = 正常，0.5 = 慢速) - **此行确保了速率差异**
+        utterance.rate = rate; 
+        // 开始播放
+        speechSynthesis.speak(utterance);
+    } else {
+        // 如果不支持，则弹出提示
+        alert("抱歉，您的浏览器不支持语音播放功能。");
+    }
+}
+
+// --- 存储/数据管理 ---
+
+/** 从 localStorage 加载单词列表，并根据类型进行过滤 */
+function getWordList(type = 'all') {
+    // 尝试从本地存储中获取数据
+    let storedData = localStorage.getItem(WORD_STORAGE_KEY);
+    if (storedData) {
+        // 如果有数据，则解析 JSON
+        words = JSON.parse(storedData);
+    } else {
+        // 如果没有数据，初始化为空数组
+        words = [];
+    }
+    
+    // 根据传入的类型过滤并返回相应的单词列表
+    switch (type) {
+        case 'incorrect':
+            // 返回所有拼写错误次数大于 0 的单词
+            return words.filter(w => w.incorrectCount > 0);
+        case 'marked':
+            // 返回所有被标记为疑难的单词
+            return words.filter(w => w.isMarked);
+        case 'mastered':
+            // 返回所有被标记为已掌握的单词
+            return words.filter(w => w.isMastered);
+        case 'study':
+            // 返回所有未被标记为已掌握的单词 (用于练习)
+            return words.filter(w => !w.isMastered);
+        default:
+            // 默认返回所有单词
+            return words;
+    }
+}
+
+/** 将当前 words 数组保存到 localStorage */
+function saveWordList() {
+    localStorage.setItem(WORD_STORAGE_KEY, JSON.stringify(words));
+}
+
+// --- 文件导入/导出功能 ---
+
+/** 加载用户选择的 CSV 文件，支持导入进度数据 */
+function loadDataFile() {
+    const fileInput = document.getElementById('data-file-input');
+    const loadStatus = document.getElementById('load-status');
+    const file = fileInput.files[0];
+    // 检查是否选择了文件
+    if (!file) { 
+        loadStatus.textContent = '请先选择一个 CSV/TXT 文件！'; 
+        loadStatus.style.color = 'red'; 
+        return; 
+    }
+    // 创建 FileReader 实例来读取文件内容
+    const reader = new FileReader();
+    // 文件读取成功后的回调函数
+    reader.onload = function(e) { processFileData(e.target.result, loadStatus); };
+    // 文件读取失败时的回调函数
+    reader.onerror = function() { loadStatus.textContent = '读取文件失败！'; loadStatus.style.color = 'red'; };
+    // 以文本格式读取文件
+    reader.readAsText(file); 
+}
+
+/** 处理已读取的文件数据 (CSV 文本) - 智能识别进度列 */
+function processFileData(dataInput, loadStatus) {
+    const newWords = [];
+    // 按行分割数据，并跳过第一行 (通常是表头)
+    const lines = dataInput.split(/\r?\n/).slice(1); 
+
+    lines.forEach(line => {
+        // 跳过空行
+        if (!line.trim()) return; 
+        // 按逗号分割，并去除双引号 (处理导出文件中的引号)
+        const parts = line.split(',').map(p => p.trim().replace(/"/g, ''));
+        
+        // 确保至少有英文和中文两列数据
+        if (parts.length >= 2) {
+            const english = parts[0].toLowerCase();
+            const chinese = parts[1];
+            
+            // 智能识别进度列 (检查 parts.length 是否 >= 3)
+            // 如果存在，则解析；否则默认为初始值
+            const incorrectCount = parts.length > 2 ? parseInt(parts[2]) || 0 : 0;
+            const isMarked = parts.length > 3 ? (parts[3].toLowerCase() === 'true') : false;
+            const isMastered = parts.length > 4 ? (parts[4].toLowerCase() === 'true') : false;
+
+            // 检查新数据中是否重复
+            const exists = newWords.some(w => w.english === english);
+            
+            if (!exists) {
+                newWords.push({
+                    english: english, 
+                    chinese: chinese, 
+                    incorrectCount: incorrectCount, 
+                    isMarked: isMarked,              
+                    isMastered: isMastered,
+                });
+            }
+        }
+    });
+
+    if (newWords.length > 0) {
+        // 重置单词列表为新导入的数据 (覆盖旧数据)
+        words = newWords; 
+        // 保存到本地存储
+        saveWordList();
+        // 更新状态信息
+        loadStatus.textContent = `成功导入 ${newWords.length} 个单词，进度已同步。`;
+        loadStatus.style.color = 'green';
+        // 切换到主应用界面
+        document.getElementById('load-tab').style.display = 'none';
+        document.getElementById('main-app').style.display = 'block';
+        // 初始化练习状态
+        initializeStudy(); 
+        showStudy();
+    } else {
+        // 数据格式错误或没有新数据
+        loadStatus.textContent = '未导入新数据或格式错误，请检查文件格式！';
+        loadStatus.style.color = 'red';
+    }
+}
+
+/** 导出当前学习进度为包含进度的 CSV 文件 */
+function exportDataFile() {
+    // 1. 获取包含最新进度的总单词列表
+    const data = words;
+    if (data.length === 0) {
+        alert('没有数据可供导出。');
+        return;
+    }
+
+    // 2. 定义 CSV 文件的列头
+    const headers = ['english', 'chinese', 'incorrectCount', 'isMarked', 'isMastered'];
+    let csvContent = headers.join(',') + '\n';
+
+    // 3. 遍历单词数据，构造 CSV 行
+    data.forEach(word => {
+        // 将布尔值转换为 'true' 或 'false' 字符串
+        const marked = word.isMarked ? 'true' : 'false';
+        const mastered = word.isMastered ? 'true' : 'false';
+        
+        // 字段值用双引号包裹，防止中文或英文中的逗号破坏 CSV 结构
+        const row = [
+            `"${word.english}"`, 
+            `"${word.chinese}"`, 
+            word.incorrectCount,
+            marked,
+            mastered
+        ].join(',');
+        csvContent += row + '\n';
+    });
+
+    // 4. 创建 Blob 对象和下载链接
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    
+    // 设置文件名，包含日期以便识别
+    const now = new Date();
+    const filename = `Spelling_Progress_${now.getFullYear()}${now.getMonth()+1}${now.getDate()}.csv`;
+
+    link.setAttribute("href", url);
+    link.setAttribute("download", filename);
+    link.style.visibility = 'hidden';
+    
+    // 触发下载
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    
+    alert(`学习进度文件已生成并下载为：${filename}\n\n下次请加载此文件继续练习。`);
+}
+
+
+// --- 学习/练习功能 ---
+
+/** 初始化或重新初始化学习状态 */
+function initializeStudy() {
+    // 重新加载所有单词
+    getWordList(); 
+    // 获取未掌握的单词列表
+    studyWords = getWordList('study'); 
+    // 随机打乱练习单词顺序
+    shuffleArray(studyWords); 
+    
+    // 更新总单词数量显示
+    document.getElementById('word-counter-overall').textContent = words.length;
+
+    // 如果没有待练习的单词
+    if (studyWords.length === 0) {
+        document.getElementById('chinese-display').textContent = words.length > 0 ? "👏 全部已掌握！" : "请先导入单词文件。";
+        document.getElementById('english-display').textContent = '';
+        document.getElementById('study-result').textContent = '';
+        return;
+    }
+    
+    // 重置索引和历史记录
+    currentIndex = 0; 
+    wordHistory = []; 
+    // 显示第一个单词
+    nextWord(false); 
+}
+
+/** 渲染当前单词到界面上 */
+function renderWordCard() {
+    if (!currentWord) return;
+
+    // 显示中文和标记状态 (如果被标记)
+    document.getElementById('chinese-display').textContent = currentWord.chinese + (currentWord.isMarked ? ' ⭐' : '');
+    
+    const englishDisplay = document.getElementById('english-display');
+    // 实际的英文单词
+    englishDisplay.textContent = currentWord.english; 
+    // 默认隐藏英文单词
+    englishDisplay.style.visibility = 'hidden'; 
+    
+    // 重置查看按钮文本
+    document.getElementById('toggle-visibility-btn').textContent = '查看单词';
+
+    // 清空输入框和结果反馈
+    document.getElementById('spelling-input').value = '';
+    document.getElementById('study-result').innerHTML = '';
+    
+    // 更新进度计数器
+    document.getElementById('word-counter-progress').textContent = currentIndex + 1;
+    document.getElementById('word-counter-total').textContent = studyWords.length;
+}
+
+/** 切换英文单词的可见性 */
+function toggleVisibility() {
+    const englishDisplay = document.getElementById('english-display');
+    const toggleButton = document.getElementById('toggle-visibility-btn');
+    
+    if (englishDisplay.style.visibility === 'hidden') {
+        // 如果当前是隐藏状态，则显示
+        englishDisplay.style.visibility = 'visible';
+        toggleButton.textContent = '隐藏单词';
+    }
+    else {
+        // 如果当前是显示状态，则隐藏
+        englishDisplay.style.visibility = 'hidden';
+        toggleButton.textContent = '查看单词';
+    }
+}
+
+/** 检查用户输入的拼写是否正确 */
+function checkSpelling() {
+    if (!currentWord) return;
+
+    // 获取用户输入并进行清理/小写转换
+    const input = document.getElementById('spelling-input').value.trim().toLowerCase();
+    const resultDiv = document.getElementById('study-result');
+    
+    resultDiv.innerHTML = ''; 
+
+    // 拼写正确
+    if (input === currentWord.english) {
+        resultDiv.innerHTML = '<span class="correct">✅ 拼写正确！</span>';
+        
+        // 延迟 0.5 秒后跳转到下一个单词
+        setTimeout(() => {
+            nextWord(); 
+        }, 500); 
+        
+    } else {
+        // 拼写错误
+        resultDiv.innerHTML = `<span class="incorrect">❌ 拼写错误！</span> 正确答案是: **${currentWord.english}**`;
+        
+        // 在总单词列表中找到并更新错误计数
+        const globalWord = words.find(w => w.english === currentWord.english);
+        if (globalWord) {
+            globalWord.incorrectCount = (globalWord.incorrectCount || 0) + 1;
+            currentWord.incorrectCount = globalWord.incorrectCount; 
+        }
+        
+        // 保存更新后的单词列表到本地存储
+        saveWordList(); 
+    }
+    // 清空输入框
+    document.getElementById('spelling-input').value = ''; 
+}
+
+/** 键盘事件处理：监听回车键进行提交 */
+function handleKeyPress(event) {
+    if (event.key === 'Enter') {
+        checkSpelling();
+    }
+}
+
+/** 切换单词的疑难标记状态 */
+function toggleMark() {
+    if (!currentWord) return;
+    
+    // 在总单词列表中找到当前单词
+    const globalWord = words.find(w => w.english === currentWord.english);
+    if (!globalWord) return;
+
+    // 切换标记状态
+    globalWord.isMarked = !globalWord.isMarked;
+    currentWord.isMarked = globalWord.isMarked; 
+    
+    saveWordList();
+    renderWordCard(); // 重新渲染以显示/隐藏 ⭐ 符号
+    alert(`已${globalWord.isMarked ? '标记' : '取消标记'} "${currentWord.chinese}"。`);
+}
+
+/** 将当前单词标记为已掌握 */
+function markMastered() {
+    if (!currentWord) return;
+    if (confirm(`确定要将 "${currentWord.chinese}" 标记为【已掌握】吗？`)) {
+        
+        const globalWord = words.find(w => w.english === currentWord.english);
+        if (!globalWord) return;
+        
+        // 设置已掌握状态为 true
+        globalWord.isMastered = true; 
+        saveWordList();
+        
+        // 重新初始化练习，将该单词从 studyWords 中移除
+        initializeStudy(); 
+    }
+}
+
+/** 切换到下一个单词 */
+function nextWord(increment = true) {
+    // 如果没有待练习单词，则重新初始化
+    if (studyWords.length === 0) {
+        initializeStudy();
+        return;
+    }
+    
+    // 如果是正常切换（不是初始化），则将当前索引加入历史记录
+    if (increment && currentWord) {
+        wordHistory.push(currentIndex);
+    }
+    
+    // 索引递增
+    currentIndex++;
+    
+    // 如果索引超出练习单词列表长度，则循环到第一个单词
+    if (currentIndex >= studyWords.length) {
+        currentIndex = 0; 
+        // 提示并重新打乱顺序
+        if(increment) {
+           alert('一轮练习结束！将从头开始 (已随机打乱顺序)。');
+           shuffleArray(studyWords); 
+        }
+    }
+
+    // 更新当前单词
+    currentWord = studyWords[currentIndex];
+    if (currentWord) {
+        renderWordCard();
+    } else {
+        // 异常情况，重新初始化
+        initializeStudy(); 
+    }
+}
+
+/** 切换回上一个单词 (使用历史记录) */
+function previousWord() {
+    // 检查历史记录
+    if (wordHistory.length === 0) {
+        alert("已经是第一个单词了！");
+        return;
+    }
+    
+    // 从历史记录中取出上一个索引
+    const previousIndex = wordHistory.pop();
+    currentIndex = previousIndex;
+    
+    // 渲染上一个单词
+    currentWord = studyWords[currentIndex];
+    renderWordCard();
+}
+
+
+// --- 界面和回顾功能 ---
+
+/** 显示练习界面 */
+function showStudy() {
+    isReviewing = false;
+    document.getElementById('study-tab').style.display = 'block';
+    document.getElementById('review-tab').style.display = 'none';
+    document.getElementById('spelling-input').focus();
+}
+
+/** 显示回顾界面 (错题/标记/已掌握) */
+function showReview(type) {
+    isReviewing = true;
+    document.getElementById('study-tab').style.display = 'none';
+    document.getElementById('review-tab').style.display = 'block';
+    
+    const listDiv = document.getElementById('review-list');
+    // 获取对应类型的单词列表
+    const reviewWords = getWordList(type);
+    
+    let title = '';
+    if (type === 'incorrect') title = '❌ 错题列表';
+    else if (type === 'marked') title = '⭐ 标记疑难';
+    else if (type === 'mastered') title = '✅ 已掌握单词';
+
+    document.getElementById('review-title').textContent = title;
+    listDiv.innerHTML = '';
+
+    // 如果列表为空
+    if (reviewWords.length === 0) {
+        listDiv.innerHTML = `<p style="text-align: center; color: #888;">当前没有${title}。</p>`;
+        return;
+    }
+
+    // 遍历并创建回顾列表项
+    reviewWords.forEach(word => {
+        const item = document.createElement('div');
+        item.className = 'review-item';
+        const status = type === 'incorrect' ? ` (错 ${word.incorrectCount} 次)` : '';
+        item.innerHTML = `
+            <span>${word.chinese}：**${word.english}** ${status}</span>
+            <div>
+                <button onclick="removeReviewItem('${word.english}', '${type}')">移除/取消</button>
+            </div>
+        `;
+        listDiv.appendChild(item);
+    });
+}
+
+/** 从回顾列表中移除单词 (重置其状态) */
+function removeReviewItem(english, type) {
+    const word = getWordList('all').find(w => w.english === english);
+    if (!word) return;
+
+    // 根据类型重置状态
+    if (type === 'incorrect') {
+        word.incorrectCount = 0; // 重置错误次数
+    } else if (type === 'marked') {
+        word.isMarked = false; // 取消标记
+    } else if (type === 'mastered') {
+         word.isMastered = false; // 取消掌握状态
+    }
+
+    saveWordList();
+    showReview(type); // 重新渲染回顾列表
+    initializeStudy(); // 重新初始化练习列表 (如果取消了掌握，会重新加入练习)
+}
+
+
+// --- 初始加载 ---
+window.onload = () => {
+    // 页面加载完成后，尝试获取本地单词列表
+    getWordList();
+    // 如果有单词
+    if (words.length > 0) {
+        // 直接进入主应用
+        document.getElementById('load-tab').style.display = 'none';
+        document.getElementById('main-app').style.display = 'block';
+        initializeStudy();
+        showStudy();
+    } else {
+        // 否则停留在导入界面
+        document.getElementById('load-tab').style.display = 'block';
+    }
+};
+</script>
+
+</body>
+</html>
